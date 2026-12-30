@@ -4,6 +4,7 @@ import numpy as np
 from matplotlib.collections import LineCollection
 from matplotlib.colors import to_rgb
 from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
 
 
 def plot_one_d_predictions(X, y, X_pred, predictions):
@@ -21,21 +22,20 @@ def plot_one_d_predictions(X, y, X_pred, predictions):
     plt.show()
 
 
-CLUSTER_COLOURS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647']
-CLUSTER_MARKERS = ['o', 's', '^', 'D', 'v', 'P', 'X', '*']
+CLUSTER_COLOURS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647', '#7a4a2b', '#35c4dc']
+CLUSTER_MARKERS = ['o', 's', '^', 'D', 'v', 'P', 'X', '*', 'p', 'h']
 OTHER_STYLE = ('#999999', '.')
 
 
 def get_cluster_styles(labels, num_clusters):
     """
-    (colour, marker) for each cluster index. The clusters with the most points get
-    their own style, and any left over (or empty) share a grey one
+    (colour, marker) for each cluster index, handed out from the cluster with the most
+    points to the fewest. If there are more clusters than colours, the rest share a grey one
     """
     counts = np.bincount(np.asarray(labels), minlength=num_clusters)
     styles = [OTHER_STYLE] * num_clusters
     for slot, k in enumerate(np.argsort(-counts, kind='stable')[:len(CLUSTER_COLOURS)]):
-        if counts[k] > 0:
-            styles[k] = (CLUSTER_COLOURS[slot], CLUSTER_MARKERS[slot])
+        styles[k] = (CLUSTER_COLOURS[slot], CLUSTER_MARKERS[slot])
     return styles
 
 
@@ -82,14 +82,18 @@ def plot_one_d_cluster_lines(X, y, X_pred, predictions, mu, eta, styles, max_dra
     plt.show()
 
 
-def plot_one_d_clusters(X, y, X_pred, predictions, cluster_probs, styles):
+def plot_one_d_clusters(X, y, X_pred, predictions, cluster_probs, eta, styles):
     """
     Predictions with each point coloured by its most probable cluster, with opacity
-    equal to the probability of that cluster
+    equal to the probability of that cluster. The panel below stacks p(cluster | x), so a
+    cluster's thickness is its probability and absent clusters have no thickness
 
     cluster_probs: (len(X), K)
+    eta: (S, len(X_pred), K)
     """
-    fig, ax = plt.subplots(figsize = (10, 7))
+    fig, (ax, ax_prob) = plt.subplots(
+        2, 1, figsize=(10, 9), sharex=True, height_ratios=[3, 1], layout='constrained'
+    )
     X, y, cluster_probs = np.asarray(X), np.asarray(y), np.asarray(cluster_probs)
     labels = cluster_probs.argmax(axis=-1)
     confidence = np.clip(cluster_probs.max(axis=-1), 0, 1) # guard against rounding above 1
@@ -109,4 +113,23 @@ def plot_one_d_clusters(X, y, X_pred, predictions, cluster_probs, styles):
         ax.scatter([], [], s=40, color=colour, marker=marker, linewidths=0, label=f'cluster {k} (n={mask.sum()})')
     ax.legend()
     ax.set_title('Points coloured by most probable cluster (opacity = probability)')
+    ax.set_ylabel('y')
+
+    ## stack clusters left to right by where they sit in x, with the shared grey ones on top
+    probs = np.asarray(eta).mean(axis=0)  # (len(X_pred), K)
+    centres = (np.asarray(X_pred) @ probs) / np.maximum(probs.sum(axis=0), 1e-12)
+    order = sorted(range(len(styles)), key=lambda k: (styles[k] == OTHER_STYLE, centres[k]))
+    # no outlines or anti-aliasing, as the seams would make zero-probability clusters visible
+    ax_prob.stackplot(X_pred, probs[:, order].T, colors=[styles[k][0] for k in order], linewidth=0, antialiased=False)
+    ax_prob.set_ylim(0, 1)
+    ax_prob.set_ylabel('p(cluster | x)')
+    ax_prob.set_xlabel('x')
+    ax_prob.set_title('Cluster probabilities', fontsize=10)
+    handles = [
+        Patch(color=style[0], label=f'cluster {k}')
+        for k, style in enumerate(styles) if style != OTHER_STYLE
+    ]
+    if OTHER_STYLE in styles:
+        handles.append(Patch(color=OTHER_STYLE[0], label='other clusters'))
+    ax_prob.legend(handles=handles, loc='center left', bbox_to_anchor=(1, 0.5), fontsize=8, frameon=False)
     plt.show()

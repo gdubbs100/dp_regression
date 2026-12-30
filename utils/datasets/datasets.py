@@ -1,21 +1,23 @@
 import jax.numpy as jnp
-from jax import random
-
+import statsmodels.api as sm
 import matplotlib.pyplot as plt
+
+from jax import random
 
 from abc import ABC, abstractmethod
 
-import statsmodels.api as sm
-
-
-
-
-class Dataset:
+class Dataset(ABC):
 
     @abstractmethod
     def _build(self) -> any:
         """
         Creates a dataset
+        """
+
+    @abstractmethod
+    def plot(self) -> None:
+        """
+        plot the data
         """
 
 class Mcycle(Dataset):
@@ -27,8 +29,8 @@ class Mcycle(Dataset):
     def _build(self):
         mcycle = sm.datasets.get_rdataset("mcycle", "MASS").data
         return {
-            'X': mcycle['times'],
-            'y': mcycle['accel']
+            'X': jnp.array(mcycle['times'].to_numpy()),
+            'y': jnp.array(mcycle['accel'].to_numpy())
         }
 
     def plot(self):
