@@ -1,7 +1,7 @@
 from utils.parsers.parser import parse_args
 from utils.models.logistic_stickbreaking import LogisticStickbreakRegression
 from utils.helpers.plotting import (
-    get_cluster_styles,
+    get_cluster_colours,
     plot_one_d_clusters,
     plot_one_d_predictions,
 )
@@ -94,20 +94,23 @@ if __name__ == "__main__":
 
     ## cluster plots
     mu, eta = model.cluster_predictions(tidy_transform(X_scaler, X_new))
-    cluster_probs = model.cluster_probs(
-        jnp.array(tidy_transform(X_scaler, X)), None
-    )
+    # train points then test points, so we know which is which
+    X_all = jnp.concatenate([X_train, X_test])
+    y_all = jnp.concatenate([y_train, y_test])
+    is_test = jnp.arange(X_all.shape[0]) >= X_train.shape[0]
+    cluster_probs = model.cluster_probs(X_all, None)
     labels = cluster_probs.argmax(axis=-1)
-    styles = get_cluster_styles(labels, model.max_components)
+    colours = get_cluster_colours(labels, model.max_components)
 
     plot_one_d_clusters(
-        X=jnp.array(X),
-        y=jnp.array(y),
+        X=X_scaler.inverse_transform(X_all.reshape(-1, 1)).ravel(),
+        y=y_scaler.inverse_transform(y_all.reshape(-1, 1)).ravel(),
         X_pred=X_new,
         predictions=y_scaler.inverse_transform(y_pred),
         cluster_probs=cluster_probs,
         eta=eta,
-        styles=styles
+        colours=colours,
+        is_test=is_test
     )
     
 
