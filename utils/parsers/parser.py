@@ -13,12 +13,20 @@ def add_dp_glm_args(parser):
 def add_lsb_args(parser):
     pass
 
+def add_sine_wave_args(parser):
+    parser.add_argument("--N", type=int, default=100)
+
+def add_gp_args(parser):
+    pass
+
 DATASET_ARGS = {
     "piecewise-linear": add_piecewise_args, 
-    "mcycle": add_mcycle_args
+    "mcycle": add_mcycle_args,
+    "sine-wave": add_sine_wave_args
 }
 MODEL_ARGS = {
     "logistic-stick-breaking": add_lsb_args, 
+    "gaussian-process": add_gp_args,
     "dp-glm": add_dp_glm_args
 }
 

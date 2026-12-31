@@ -1,3 +1,4 @@
+import jax
 import jax.numpy as jnp
 import statsmodels.api as sm
 import matplotlib.pyplot as plt
@@ -19,6 +20,27 @@ class Dataset(ABC):
         """
         plot the data
         """
+class SineWave(Dataset):
+    ## TODO: setup to include phase and amplitude params etc
+
+    def __init__(self, N: int, rng_key: jax.Array):
+        
+        self.N = N
+        self.rng_key = rng_key
+        self.data = self._build()
+
+    def _build(self):
+        X = jnp.sin(jnp.linspace(-1, 1, self.N))
+        y = X + random.uniform(self.rng_key, shape = (self.N,))
+        return {
+            'X': X,
+            'y': y
+        }
+
+    def plot(self):
+        plt.title(f"SineWave Dataset")
+        plt.scatter(x=self.data['X'], y=self.data['y'])
+        plt.show()
 
 class Mcycle(Dataset):
 

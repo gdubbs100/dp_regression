@@ -24,8 +24,8 @@ def stable_logistic_stickbreak(z):
 
 class LogisticStickbreakRegression:
 
-    def __init__(self, kernel, max_components: int, rng_key: int, pred_key: int):
-        self.kernel = kernel
+    def __init__(self, sampler_kernel, max_components: int, rng_key: int, pred_key: int):
+        self.sampler_kernel = sampler_kernel
         self.posterior_samples = None
         self.max_components = max_components
         self.rng_key = rng_key
@@ -36,12 +36,12 @@ class LogisticStickbreakRegression:
         intercept = jnp.ones((X.shape[0],))
         X = jnp.column_stack([intercept, X])
 
-        kernel = self.kernel(
+        sampler_kernel = self.sampler_kernel(
             self.model, 
             max_tree_depth=10, 
             target_accept_prob = 0.8
         )
-        self.sampler = MCMC(kernel, num_samples = 500, num_warmup = 500)
+        self.sampler = MCMC(sampler_kernel, num_samples = 500, num_warmup = 500)
         self.sampler.run(self.rng_key, X, y, self.max_components)
         self.posterior_samples = self.sampler.get_samples()
 
