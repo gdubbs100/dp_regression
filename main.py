@@ -4,6 +4,7 @@ from utils.models.gaussian_process import (
     GaussianProcess, 
     squared_exponential_kernel
 )
+from utils.models.dp_glm import DPGLM
 from utils.helpers.plotting import (
     get_cluster_colours,
     plot_one_d_clusters,
@@ -46,7 +47,12 @@ if __name__ == "__main__":
             pred_key=pred_key
         )
     elif args.model == "dp-glm":
-        raise NotImplementedError
+        model = DPGLM(
+            sampler_kernel = NUTS,
+            max_components=10,
+            rng_key=rng_key,
+            pred_key=pred_key
+        )
     elif args.model == "gaussian-process":
         model = GaussianProcess(
             kernel = squared_exponential_kernel,
