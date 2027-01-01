@@ -7,7 +7,18 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
 
-def plot_one_d_predictions(X, y, X_pred, predictions):
+def finish_plot(fig, save_path=None):
+    """
+    Save and close the figure if save_path is given, otherwise show it
+    """
+    if save_path is None:
+        plt.show()
+    else:
+        fig.savefig(save_path, dpi=150, bbox_inches='tight')
+        plt.close(fig)
+
+
+def plot_one_d_predictions(X, y, X_pred, predictions, title=None, save_path=None):
 
     fig, ax = plt.subplots(figsize = (10, 7))
 
@@ -19,7 +30,9 @@ def plot_one_d_predictions(X, y, X_pred, predictions):
     plt.fill_between(X_pred, lo, hi, color='red', alpha = 0.2, label = "95% CI")
     plt.plot(X_pred, med, color = 'red', lw=1.5, label='median')
     plt.legend()
-    plt.show()
+    if title is not None:
+        ax.set_title(title)
+    finish_plot(fig, save_path)
 
 
 CLUSTER_COLOURS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647', '#7a4a2b', '#35c4dc']
@@ -39,7 +52,7 @@ def get_cluster_colours(labels, num_clusters):
     return colours
 
 
-def plot_one_d_cluster_lines(X, y, X_pred, predictions, mu, eta, colours, max_draws=50):
+def plot_one_d_cluster_lines(X, y, X_pred, predictions, mu, eta, colours, max_draws=50, title=None, save_path=None):
     """
     Every cluster's regression line for a subset of posterior draws, with opacity
     proportional to the cluster's probability at that X
@@ -78,11 +91,12 @@ def plot_one_d_cluster_lines(X, y, X_pred, predictions, mu, eta, colours, max_dr
     if has_other:
         handles.append(Line2D([], [], color=OTHER_COLOUR, lw=2, label='other clusters'))
     ax.legend(handles=handles)
-    ax.set_title(f'Cluster regression lines ({len(draws)} posterior draws, opacity = cluster probability)')
-    plt.show()
+    subtitle = f'Cluster regression lines ({len(draws)} posterior draws, opacity = cluster probability)'
+    ax.set_title(subtitle if title is None else f'{title}\n{subtitle}')
+    finish_plot(fig, save_path)
 
 
-def plot_one_d_clusters(X, y, X_pred, predictions, cluster_probs, eta, colours, is_test):
+def plot_one_d_clusters(X, y, X_pred, predictions, cluster_probs, eta, colours, is_test, title=None, save_path=None):
     """
     Predictions with each point coloured by its most probable cluster, with opacity
     equal to the probability of that cluster, and shape showing train or test. The panel below stacks p(cluster | x), so a
@@ -124,7 +138,8 @@ def plot_one_d_clusters(X, y, X_pred, predictions, cluster_probs, eta, colours, 
         for k in np.unique(labels)
     ]
     ax.legend(handles=handles)
-    ax.set_title('Points coloured by most probable cluster (opacity = probability)')
+    subtitle = 'Points coloured by most probable cluster (opacity = probability)'
+    ax.set_title(subtitle if title is None else f'{title}\n{subtitle}')
     ax.set_ylabel('y')
 
     ## stack clusters left to right by where they sit in x, with the shared grey ones on top
@@ -144,4 +159,4 @@ def plot_one_d_clusters(X, y, X_pred, predictions, cluster_probs, eta, colours, 
     if OTHER_COLOUR in colours:
         handles.append(Patch(color=OTHER_COLOUR, label='other clusters'))
     ax_prob.legend(handles=handles, loc='center left', bbox_to_anchor=(1, 0.5), fontsize=8, frameon=False)
-    plt.show()
+    finish_plot(fig, save_path)

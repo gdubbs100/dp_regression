@@ -121,6 +121,13 @@ class DPGLM:
         weights = jax.nn.softmax(log_eta + log_px, axis=-1)
         return mu, weights
 
+    def conditional_mean(self, X):
+        """
+        E[y | X] for each posterior sample, averaging over clusters, (S, N)
+        """
+        mu, weights = self.cluster_predictions(X)
+        return (mu * weights).sum(axis=-1)
+
     def cluster_probs(self, X, y=None):
         """
         Probability that each point belongs to each cluster, (N, K)

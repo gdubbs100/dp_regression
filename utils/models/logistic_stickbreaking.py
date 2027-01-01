@@ -107,6 +107,13 @@ class LogisticStickbreakRegression:
         z = jnp.einsum('np,skp->snk', X, self.posterior_samples['lsb_betas'])
         return mu, jnp.exp(stable_logistic_stickbreak(z))
 
+    def conditional_mean(self, X):
+        """
+        E[y | X] for each posterior sample, averaging over clusters, (S, N)
+        """
+        mu, eta = self.cluster_predictions(X)
+        return (mu * eta).sum(axis=-1)
+
     def cluster_probs(self, X, y=None):
         """
         Probability that each point belongs to each cluster, (N, K)

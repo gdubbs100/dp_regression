@@ -10,7 +10,7 @@ from utils.helpers.plotting import (
     plot_one_d_clusters,
     plot_one_d_predictions,
 )
-from utils.helpers.eval import calculate_all_metrics, calculate_sklearn_metrics
+from utils.helpers.eval import calculate_all_metrics
 from utils.datasets.datasets import OneDPiecewiseLinear, Mcycle
 from utils.helpers.data import train_test_split
 from numpyro.infer import NUTS
@@ -88,37 +88,17 @@ if __name__ == "__main__":
     ## fit the model
     model.fit(X=jnp.array(X_train), y=jnp.array(y_train))
     print(model.sampler.print_summary())
-    if args.model == "gaussian-process":
-        means, _, y_test_pred = model.predict(
-            X_train = X_train,
-            y_train = y_train,
-            X_test = X_test
+    test_predictions = model.predict(X = X_test)
+    y_test_pred = test_predictions["mean" if args.model == "gaussian-process" else "obs"]
+    print(
+        calculate_all_metrics(
+            X_test, y_test, y_test_pred.mean(axis=0), 
+            model, y_std=y_scaler.scale_[0])
         )
-    else:
-        test_predictions = model.predict(X = X_test)
-        y_test_pred = test_predictions["obs"]
-    if args.model == "gaussian-process":
-        print(calculate_sklearn_metrics(
-            y_test, means.mean(axis=0), y_std=y_scaler.scale_[0]
-        ))
-    else:
-        print(
-            calculate_all_metrics(
-                X_test, y_test, y_test_pred.mean(axis=0), 
-                model, y_std=y_scaler.scale_[0])
-            )
     ## for plotting
     X_new = jnp.linspace(X.min(), X.max(), 50)
-    if args.model == "gaussian-process":
-        means, _, y_pred = model.predict(
-            X_train = X_train,
-            y_train = y_train,
-            X_test = tidy_transform(X_scaler, X_new)
-        )
-
-    else:
-        predictions = model.predict(X=tidy_transform(X_scaler, X_new))
-        y_pred = predictions["obs"]
+    predictions = model.predict(X=tidy_transform(X_scaler, X_new))
+    y_pred = predictions["obs"]
 
     plot_one_d_predictions(
         X=jnp.array(X), 

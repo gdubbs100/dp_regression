@@ -71,6 +71,8 @@ class GaussianProcess:
             sampler_kernel, num_samples = 500, num_warmup = 500
         )
         self.sampler.run(self.rng_key, X, y)
+        # predictions condition on the training data
+        self.X_train, self.y_train = X, y
         self.posterior_samples = self.sampler.get_samples()
 
     def _predict(
@@ -101,18 +103,18 @@ class GaussianProcess:
 
         return mean, sd, pred
 
-    def predict(
-              self,
-              X_train: jax.Array, 
-              y_train: jax.Array, 
-              X_test: jax.Array
-        ) -> tuple:
+    def predict(self, X: jax.Array) -> dict:
+        """
+        Predictive mean, sd (including noise) and a draw of y at X, for each
+        posterior sample. All (S, N)
+        """
+        assert self.posterior_samples is not None, "You need to call fit before predict"
 
         s = self.posterior_samples
         keys = jax.random.split(self.pred_key, s['kernel_var'].shape[0])
         means, sds, preds = jax.vmap(
              lambda k, v, l, n: self._predict(
-                  k, X_train, y_train, X_test, v, l,  n
+                  k, self.X_train, self.y_train, X, v, l, n
              ))(
                   keys, 
                   s["kernel_var"], 
@@ -120,16 +122,22 @@ class GaussianProcess:
                   s["kernel_noise"]
                 )
         
-        return means, sds, preds
+        return {"mean": means, "sd": sds, "obs": preds}
 
-    def log_loss(self, X_train, y_train, X_test, y_test):
+    def conditional_mean(self, X):
         """
-        Mean negative log posterior predictive density of y_test (lower is better)
+        E[y | X] for each posterior sample, (S, N)
+        """
+        return self.predict(X)["mean"]
+
+    def log_loss(self, X, y):
+        """
+        Mean negative log posterior predictive density of y given X (lower is better)
         """
         assert self.posterior_samples is not None, "You need to call fit before log_loss"
 
-        means, sds, _ = self.predict(X_train, y_train, X_test)  # (S, N)
-        log_lik = dist.Normal(means, sds).log_prob(y_test)      # (S, N)
+        predictions = self.predict(X)
+        log_lik = dist.Normal(predictions["mean"], predictions["sd"]).log_prob(y)  # (S, N)
 
         # average the likelihood (not the log likelihood) over posterior samples
         log_pred = logsumexp(log_lik, axis=0) - jnp.log(log_lik.shape[0])  # (N,)

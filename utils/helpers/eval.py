@@ -1,5 +1,7 @@
 import jax
 import jax.numpy as jnp
+import numpy as np
+from numpyro.diagnostics import split_gelman_rubin
 from sklearn.metrics import (
     root_mean_squared_error,
     mean_absolute_error
@@ -71,3 +73,48 @@ def calculate_all_metrics(
     )
     all_metrics = model_metrics | sklearn_metrics
     return all_metrics
+
+def calculate_interval_metrics(
+        y_true: jax.Array,
+        y_draws: jax.Array,
+        y_std: float = 1.0,
+        noise_sd: jax.Array = None
+    ) -> dict:
+
+    """
+    Coverage and average width of the central 95% predictive interval
+    Widths are multiplied by y_std to convert back to original units
+
+    y_draws: (S, N) draws of y from the posterior predictive
+    noise_sd: (N,) true noise sd at each point. If given, points are also split into
+    low and high noise (at the geometric midpoint of the smallest and largest sd), as
+    good overall coverage can hide intervals too wide in one and too narrow in the other
+    """
+    y_true = np.asarray(y_true)
+    lo, hi = np.percentile(np.asarray(y_draws), [2.5, 97.5], axis=0)
+    covered = (y_true >= lo) & (y_true <= hi)
+    width = y_std * (hi - lo)
+
+    subsets = {'': np.ones(len(y_true), dtype=bool)}
+    if noise_sd is not None:
+        noise_sd = np.asarray(noise_sd)
+        is_high = noise_sd > np.sqrt(noise_sd.min() * noise_sd.max())
+        subsets |= {'_low_noise': ~is_high, '_high_noise': is_high}
+
+    metrics = {}
+    for suffix, mask in subsets.items():
+        metrics[f'coverage_95{suffix}'] = covered[mask].mean().item() if mask.any() else None
+        metrics[f'width_95{suffix}'] = width[mask].mean().item() if mask.any() else None
+    return metrics
+
+def calculate_sampler_diagnostics(model, X: jax.Array) -> dict:
+
+    """
+    Number of divergent samples, and the largest split r-hat of E[y | x] over X.
+    We use r-hat of predictions, as parameters of a mixture can switch labels
+    """
+    means = np.asarray(model.conditional_mean(X))[None]  # (1 chain, S, N)
+    return {
+        'divergences': int(model.sampler.get_extra_fields()['diverging'].sum()),
+        'max_rhat': float(np.max(split_gelman_rubin(means)))
+    }
